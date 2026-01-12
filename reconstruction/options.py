@@ -58,6 +58,14 @@ class Options:
 
         parser.add_argument("-save", '--test-save-flag', action='store_true')
         parser.add_argument('--test-model-path', type=str, default=None, help='model path to test')
+        parser.add_argument('--test-threshold', type=float, default=0.2,
+                help='pixel-wise difference threshold (0-1) to create binary mask when testing')
+        parser.add_argument('--in-channels', type=int, default=None,
+                    help='Override input channels for model and dataloader (1 or 3). Default: use dataset mapping (usually 1)')
+        parser.add_argument('--auto-threshold', type=str, default=None,
+                    help='Auto thresholding mode for test masks. Options: None, norm_percentile')
+        parser.add_argument('--auto-threshold-percentile', type=float, default=95.0,
+                    help='Percentile to use when auto-threshold is set to norm_percentile (0-100)')
 
         args = parser.parse_args()
 
@@ -71,7 +79,11 @@ class Options:
         self.result_dir = os.path.join(project_root, 'experiments', self.dataset)
 
         self.model['name'] = args.model_name
-        self.model['in_c'] = self.in_c.setdefault(self.dataset, 1)
+        # Determine number of input channels. If CLI override provided, use it; otherwise use dataset mapping (default 1)
+        if args.in_channels is not None:
+            self.model['in_c'] = int(args.in_channels)
+        else:
+            self.model['in_c'] = self.in_c.setdefault(self.dataset, 1)
         self.model['input_size'] = args.input_size
 
         # Parameters only for reconstruction model
@@ -96,6 +108,10 @@ class Options:
         self.test['save_dir'] = '{:s}/test_results'.format(self.train['save_dir'])
         if not args.test_model_path:
             self.test['model_path'] = '{:s}/checkpoints/model.pth'.format(self.train['save_dir'])
+        # threshold for pixel-wise difference mask (used when saving test results)
+        self.test['threshold'] = args.test_threshold
+        self.test['auto_threshold'] = args.auto_threshold
+        self.test['auto_threshold_percentile'] = float(args.auto_threshold_percentile)
 
     def save_options(self):
         if not os.path.exists(self.train['save_dir']):

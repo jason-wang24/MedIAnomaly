@@ -7,6 +7,9 @@ from sklearn import metrics
 
 from utils.base_worker import BaseWorker
 from utils.util import AverageMeter
+import matplotlib
+from PIL import Image as PILImage
+import csv
 
 
 class GanomalyWorker(BaseWorker):
@@ -86,8 +89,6 @@ class GanomalyWorker(BaseWorker):
         self.logger.finish()
 
     def evaluate(self):
-        # Notice! GANomaly uses the train mode for evaluation, so that the BN layers use the mean and variance of the
-        # testing sample.
         self.net.train()
 
         test_imgs, test_imgs_hat, test_scores, test_score_maps, test_names, test_labels, test_masks = \
@@ -119,27 +120,123 @@ class GanomalyWorker(BaseWorker):
         results = {'AUC': auc, "AP": ap}
 
         if self.opt.test['save_flag']:
-            # test_imgs = torch.cat(test_imgs, dim=0)
+            # Concatenate original and reconstructed images
+            test_imgs = torch.cat(test_imgs, dim=0)
             test_imgs_hat = torch.cat(test_imgs_hat, dim=0)
+
+            # map from [-1,1] to [0,1]
+            test_imgs = (test_imgs + 1) / 2
+            test_imgs = torch.clamp(test_imgs, min=0, max=1)
             test_imgs_hat = (test_imgs_hat + 1) / 2
             test_imgs_hat = torch.clamp(test_imgs_hat, min=0, max=1)
 
-            # overall_dir = os.path.join(self.opt.test['save_dir'], 'vis', 'overall')
             separate_dir = os.path.join(self.opt.test['save_dir'], 'vis', 'separate')
-            # if not os.path.exists(overall_dir):
-            #     os.makedirs(overall_dir)
             if not os.path.exists(separate_dir):
                 os.makedirs(separate_dir)
+
+
+            # Optionally compute an automatic global threshold based on normal images' diff distribution
+            auto_mode = self.opt.test.get('auto_threshold', None)
+            auto_percentile = float(self.opt.test.get('auto_threshold_percentile', 95.0))
+            if auto_mode is not None and auto_mode.lower() == 'norm_percentile':
+                # compute per-pixel diff_mag for normal images only (labels == 0)
+                normals_idx = [i for i, lab in enumerate(test_labels) if lab == 0]
+                if len(normals_idx) > 0:
+                    vals = []
+                    for i in normals_idx:
+                        # per-image diff magnitude (RMS across channels) -- recompute from tensors
+                        orig = test_imgs[i]
+                        rec = test_imgs_hat[i]
+                        d = torch.abs(orig - rec)
+                        if d.dim() == 3:
+                            dmag = torch.sqrt((d ** 2).mean(dim=0))
+                        else:
+                            dmag = d
+                        vals.append(dmag.view(-1).cpu().numpy())
+                    all_vals = np.concatenate(vals, axis=0)
+                    # percentile
+                    pct = float(np.percentile(all_vals, auto_percentile))
+                    if pct <= 0:
+                        pct = threshold
+                    threshold = float(pct)
+                    print(f"=> Auto threshold (norm_percentile={auto_percentile}) = {threshold:.4f}")
+                else:
+                    print('=> Auto threshold requested but no normal images found; using default threshold')
+
+            mask_stats = []
 
             for i in range(test_imgs_hat.size(0)):
                 name = test_names[i][0]
                 img_hat = test_imgs_hat[i]
+                orig_img = test_imgs[i]
                 label = test_labels[i]
 
-                img_hat = transforms.ToPILImage()(img_hat)
+                diff = torch.abs(orig_img - img_hat)
 
-                rec_path = os.path.join(separate_dir, str(label) + "_" + name + "_rec" + ".png")
+                if diff.dim() == 3:
+                    diff_mag = torch.sqrt((diff ** 2).mean(dim=0))
+                else:
+                    diff_mag = diff
 
-                img_hat.save(rec_path)
+                mask = (diff_mag > threshold)
+
+                percent = float(mask.to(torch.float32).mean().item())
+                mask_stats.append((name, int(label), percent))
+
+                orig_vis = transforms.ToPILImage()(orig_img)
+                rec_vis = transforms.ToPILImage()(img_hat)
+
+                diff_vis_tensor = diff_mag.clamp(0, 1)  # HxW
+                diff_np = (diff_vis_tensor.cpu().numpy())
+
+                try:
+                    cmap = matplotlib.cm.get_cmap('jet')
+                    heatmap_rgb = (cmap(diff_np)[:, :, :3] * 255).astype('uint8')
+                    diff_vis = PILImage.fromarray(heatmap_rgb)
+                except Exception:
+                    # fallback to grayscale visualization
+                    diff_vis = transforms.ToPILImage()(diff_vis_tensor.unsqueeze(0).clamp(0, 1))
+
+                # create colored overlay: red mask over original
+                # Ensure original is RGB for overlay
+                orig_rgb = orig_vis.convert('RGB')
+                mask_uint8 = (mask.to(torch.uint8) * 255).cpu().numpy()
+                mask_img = PILImage.fromarray(mask_uint8).convert('L')
+                # Make an RGBA red overlay where mask is true
+                red_overlay = PILImage.new('RGBA', orig_rgb.size, (255, 0, 0, 0))
+                overlay_pixels = red_overlay.load()
+                mask_pixels = mask_img.load()
+                w, h = orig_rgb.size
+                for yy in range(h):
+                    for xx in range(w):
+                        if mask_pixels[xx, yy] > 0:
+                            # semi-transparent red
+                            overlay_pixels[xx, yy] = (255, 0, 0, 160)
+
+                orig_rgba = orig_rgb.convert('RGBA')
+                composite = PILImage.alpha_composite(orig_rgba, red_overlay).convert('RGB')
+
+                base = os.path.join(separate_dir, str(label) + "_" + name)
+                orig_path = base + "_orig.png"
+                rec_path = base + "_rec.png"
+                diff_path = base + "_diff.png"
+                mask_path = base + "_mask.png"
+                overlay_path = base + "_overlay.png"
+
+                orig_vis.save(orig_path)
+                rec_vis.save(rec_path)
+                diff_vis.save(diff_path)
+                mask_img.convert('RGB').save(mask_path)
+                composite.save(overlay_path)
+
+            try:
+                stats_path = os.path.join(self.opt.test['save_dir'], 'mask_stats.csv')
+                with open(stats_path, 'w', newline='') as csvfile:
+                    writer = csv.writer(csvfile)
+                    writer.writerow(['name', 'label', 'percent_above_threshold'])
+                    for row in mask_stats:
+                        writer.writerow(row)
+            except Exception:
+                pass
 
         return results

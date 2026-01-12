@@ -28,7 +28,7 @@ def parallel_load(img_dir, img_list, img_size, n_channel=1, resample="bilinear",
 
 
 class MedAD(data.Dataset):
-    def __init__(self, main_path, img_size=64, transform=None, mode="train", context_encoding=False):
+    def __init__(self, main_path, img_size=64, transform=None, mode="train", context_encoding=False, n_channel=1):
         super(MedAD, self).__init__()
         assert mode in ["train", "test"]
         self.root = main_path
@@ -50,7 +50,7 @@ class MedAD(data.Dataset):
             train_normal = data_dict["train"]["0"]
 
             t0 = time.time()
-            self.slices += parallel_load(os.path.join(self.root, "images"), train_normal, img_size)
+            self.slices += parallel_load(os.path.join(self.root, "images"), train_normal, img_size, n_channel=n_channel)
             self.labels += len(train_normal) * [0]
             self.img_id += [img_name.split('.')[0] for img_name in train_normal]
             print("Loaded {} normal images, {:.3f}s".format(len(train_normal), time.time() - t0))
@@ -61,7 +61,7 @@ class MedAD(data.Dataset):
 
             test_l = test_normal + test_abnormal
             t0 = time.time()
-            self.slices += parallel_load(os.path.join(self.root, "images"), test_l, img_size)
+            self.slices += parallel_load(os.path.join(self.root, "images"), test_l, img_size, n_channel=n_channel)
             self.labels += len(test_normal) * [0] + len(test_abnormal) * [1]
             self.img_id += [img_name.split('.')[0] for img_name in test_l]
             print("Loaded {} test normal images, "

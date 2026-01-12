@@ -153,9 +153,10 @@ class BaseWorker:
         if self.opt.dataset in ['rsna', 'vin', 'brain', 'lag']:
             if not test:
                 self.train_set = MedAD(main_path=data_path, img_size=self.opt.model['input_size'],
-                                       transform=train_transform, mode='train', context_encoding=context_encoding)
+                                       transform=train_transform, mode='train', context_encoding=context_encoding,
+                                       n_channel=self.opt.model['in_c'])
             self.test_set = MedAD(main_path=data_path, img_size=self.opt.model['input_size'], transform=test_transform,
-                                  mode='test')
+                                  mode='test', n_channel=self.opt.model['in_c'])
         elif self.opt.dataset == 'brats':
             if not test:
                 self.train_set = BraTSAD(main_path=data_path, img_size=self.opt.model['input_size'],

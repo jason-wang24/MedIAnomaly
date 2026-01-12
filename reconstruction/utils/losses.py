@@ -184,8 +184,10 @@ class GANomalyLoss(nn.Module):
             else:
                 l_bce = nn.BCELoss()
                 pred_real, pred_fake_detach = net_out['pred_real'], net_out['pred_fake_detach']
-                real_label = torch.ones(size=(pred_real.shape[0],), dtype=torch.float32).cuda()
-                fake_label = torch.zeros(size=(pred_fake_detach.shape[0],), dtype=torch.float32).cuda()
+                # Create labels on the same device as predictions (works for CPU and GPU)
+                device = pred_real.device
+                real_label = torch.ones(size=(pred_real.shape[0],), dtype=torch.float32, device=device)
+                fake_label = torch.zeros(size=(pred_fake_detach.shape[0],), dtype=torch.float32, device=device)
                 loss_d = (l_bce(pred_real, real_label) + l_bce(pred_fake_detach, fake_label)) * 0.5
                 return loss_d
 
@@ -358,7 +360,9 @@ class PerceptualLoss(torch.nn.Module):
         self.use_L1_norm = use_L1_norm
         self.use_relative_error = use_relative_error
 
-        self.model = PretrainedVGG19FeatureExtractor().cuda().eval()
+        # place model on appropriate device (CPU or CUDA if available)
+        device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+        self.model = PretrainedVGG19FeatureExtractor().to(device).eval()
         for param in self.model.parameters():
             param.requires_grad = False
 

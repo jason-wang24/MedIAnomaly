@@ -1,0 +1,11 @@
+Time:26.8s  g_loss:11.44528  adv_loss:0.60758  recon_loss:0.21418  enc_loss:0.12863  d_loss:0.12497  |  AUC: 0.4327  AP: 0.4374
+Epoch[ 25/250]  Time:151.1s  g_loss:1.81971  adv_loss:0.41633  recon_loss:0.02778  enc_loss:0.01459  d_loss:0.13895  |  AUC: 0.6136  AP: 0.5893
+Epoch[ 50/250]  Time:222.5s  g_loss:1.18038  adv_loss:0.25595  recon_loss:0.01830  enc_loss:0.00934  d_loss:0.41312  |  AUC: 0.6268  AP: 0.5913
+Epoch[ 75/250]  Time:218.2s  g_loss:1.08501  adv_loss:0.28353  recon_loss:0.01583  enc_loss:0.00977  d_loss:0.31843  |  AUC: 0.7147  AP: 0.6529
+Epoch[100/250]  Time:236.1s  g_loss:0.98208  adv_loss:0.23342  recon_loss:0.01480  enc_loss:0.00876  d_loss:0.42693  |  AUC: 0.6649  AP: 0.6206
+Epoch[125/250]  Time:232.9s  g_loss:0.71733  adv_loss:0.18558  recon_loss:0.01054  enc_loss:0.00449  d_loss:0.39329  |  AUC: 0.7328  AP: 0.6618
+Epoch[150/250]  Time:232.9s  g_loss:0.58632  adv_loss:0.09833  recon_loss:0.00969  enc_loss:0.00357  d_loss:0.46633  |  AUC: 0.7548  AP: 0.6839
+Epoch[175/250]  Time:244.7s  g_loss:0.49278  adv_loss:0.08944  recon_loss:0.00802  enc_loss:0.00246  d_loss:0.52065  |  AUC: 0.7692  AP: 0.6919
+Epoch[200/250]  Time:243.6s  g_loss:0.48741  adv_loss:0.08817  recon_loss:0.00793  enc_loss:0.00262  d_loss:0.49206  |  AUC: 0.7837  AP: 0.7100
+Epoch[225/250]  Time:240.0s  g_loss:0.57147  adv_loss:0.17288  recon_loss:0.00793  enc_loss:0.00231  d_loss:0.32889  |  AUC: 0.7748  AP: 0.7004
+Epoch[250/250]  Time:173.6s
