@@ -70,13 +70,21 @@ def compute_best_dice(preds: np.ndarray, targets: np.ndarray,
 
     # thresholds = np.linspace(preds.max(), preds.min(), n_thresh)
     num = preds.size
-    step = num // n_thresh
+    step = max(1, num // n_thresh)
     indices = np.arange(0, num, step)
     thresholds = np.sort(preds.reshape(-1))[indices]
 
-    with Pool(num_processes) as pool:
-        fn = partial(_dice_multiprocessing, preds, targets)
-        scores = pool.map(fn, thresholds)
+    # Prefer serial execution when running on low-resource environments
+    if num_processes is None or num_processes <= 1:
+        scores = [compute_dice(np.where(preds > thr, 1, 0), targets) for thr in thresholds]
+    else:
+        try:
+            with Pool(num_processes) as pool:
+                fn = partial(_dice_multiprocessing, preds, targets)
+                scores = pool.map(fn, thresholds)
+        except (OSError, RuntimeError):
+            # Fallback to serial computation if multiprocessing fails
+            scores = [compute_dice(np.where(preds > thr, 1, 0), targets) for thr in thresholds]
 
     scores = np.stack(scores, 0)
     max_dice = scores.max()
