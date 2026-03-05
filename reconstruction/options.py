@@ -55,6 +55,14 @@ class Options:
         parser.add_argument('--train-lr', type=float, default=1e-3, help='initial learning rate')
         parser.add_argument('--train-weight-decay', type=float, default=0, help='weight decay')
         parser.add_argument('--train-seed', type=int, default=None, help='random seed')
+        parser.add_argument('--train-max-steps', type=int, default=0,
+                    help='Max train batches per epoch. 0 means use full train loader.')
+        parser.add_argument('--skip-first-eval', action='store_true',
+                    help='Skip evaluation at epoch 1 for faster sanity runs.')
+        parser.add_argument('--eval-max-samples', type=int, default=0,
+                    help='Max test batches during evaluation. 0 means use full test loader.')
+        parser.add_argument('--num-workers', type=int, default=0,
+                    help='Number of dataloader workers. Increase to speed up loading.')
 
         parser.add_argument("-save", '--test-save-flag', action='store_true')
         parser.add_argument('--test-model-path', type=str, default=None, help='model path to test')
@@ -96,12 +104,15 @@ class Options:
 
         # --- training params --- #
         self.train['save_dir'] = '{}/{}/fold_{}'.format(self.result_dir, self.model['name'], self.fold)
-        self.train['epochs'] = self.epochs.setdefault(self.dataset, 250)
+        self.train['epochs'] = args.train_epochs
         self.train['eval_freq'] = args.train_eval_freq
         self.train['batch_size'] = args.train_batch_size
         self.train['lr'] = args.train_lr
         self.train['weight_decay'] = args.train_weight_decay
         self.train['seed'] = args.train_seed
+        self.train['max_steps'] = args.train_max_steps
+        self.train['skip_first_eval'] = args.skip_first_eval
+        self.train['num_workers'] = args.num_workers
 
         # --- test parameters --- #
         self.test['save_flag'] = args.test_save_flag
@@ -112,6 +123,7 @@ class Options:
         self.test['threshold'] = args.test_threshold
         self.test['auto_threshold'] = args.auto_threshold
         self.test['auto_threshold_percentile'] = float(args.auto_threshold_percentile)
+        self.test['max_samples'] = args.eval_max_samples
 
     def save_options(self):
         if not os.path.exists(self.train['save_dir']):

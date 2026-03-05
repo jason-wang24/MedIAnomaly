@@ -22,6 +22,7 @@ class AEWorker(BaseWorker):
     def train_epoch(self):
         self.net.train()
         losses = AverageMeter()
+        max_steps = self.opt.train.get('max_steps', 0)
         for idx_batch, data_batch in enumerate(self.train_loader):
             img = data_batch['img']
             img = img.to(self.device)
@@ -34,6 +35,9 @@ class AEWorker(BaseWorker):
             loss.backward()
             self.optimizer.step()
             losses.update(loss.item(), img.size(0))
+
+            if max_steps > 0 and (idx_batch + 1) >= max_steps:
+                break
         return losses.avg
 
     def data_rept(self):
@@ -82,6 +86,7 @@ class AEWorker(BaseWorker):
 
         test_imgs, test_imgs_hat, test_scores, test_score_maps, test_names, test_labels, test_masks = \
             [], [], [], [], [], [], []
+        max_samples = self.opt.test.get('max_samples', 0)
         # test_repts = []
         # with torch.no_grad():
         for idx_batch, data_batch in enumerate(self.test_loader):
@@ -107,6 +112,9 @@ class AEWorker(BaseWorker):
                 test_imgs_hat.append(img_hat.cpu())
                 # z = net_out['z']
                 # test_repts.append(z.cpu().detach().numpy())
+
+            if max_samples > 0 and (idx_batch + 1) >= max_samples:
+                break
 
         test_score_maps = torch.cat(test_score_maps, dim=0)  # Nx1xHxW
         test_scores = torch.mean(test_score_maps, dim=[1, 2, 3]).numpy()  # N
@@ -216,7 +224,8 @@ class AEWorker(BaseWorker):
             # self.logger.log(step=epoch, data={"train/loss": train_loss, "train/lr": self.scheduler.get_last_lr()[0]})
             # self.scheduler.step()
 
-            if epoch == 1 or epoch % self.opt.train['eval_freq'] == 0:
+            do_first_eval = (epoch == 1 and not self.opt.train.get('skip_first_eval', False))
+            if do_first_eval or epoch % self.opt.train['eval_freq'] == 0:
                 eval_results = self.evaluate()
 
                 t = time.time() - t0

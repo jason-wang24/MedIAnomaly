@@ -12,7 +12,7 @@ from networks.aeu import AEU
 from networks.vae import VAE
 from networks.ganomaly import Ganomaly
 from networks.constrained_ae import ConstrainedAE
-from networks.unet import UNet
+from networks.dae import DAE
 
 from dataloaders.data_utils import get_transform, get_data_path
 from dataloaders.dataload import MedAD, BraTSAD, OCT2017, ColonAD, ISIC2018, CpChildA, Camelyon16AD
@@ -128,7 +128,10 @@ class BaseWorker:
                                 en_num_layers=self.opt.model["en_depth"], de_num_layers=self.opt.model["de_depth"])
             self.criterion = GANomalyLoss()
         elif self.opt.model['name'] == 'dae':
-            self.net = UNet(in_channels=self.opt.model['in_c'], n_classes=self.opt.model['in_c'])
+            self.net = DAE(input_size=self.opt.model['input_size'], in_planes=self.opt.model['in_c'],
+                           base_width=self.opt.model['base_width'], expansion=self.opt.model['expansion'],
+                           mid_num=self.opt.model['hidden_num'], latent_size=self.opt.model['ls'],
+                           en_num_layers=self.opt.model["en_depth"], de_num_layers=self.opt.model["de_depth"])
             self.criterion = AELoss()
         else:
             raise NotImplementedError("Unexpected model name: {}".format(self.opt.model['name']))
@@ -199,9 +202,13 @@ class BaseWorker:
         else:
             raise Exception("Invalid dataset: {}".format(self.opt.dataset))
 
+        num_workers = self.opt.train.get('num_workers', 0)
+        pin_memory = torch.cuda.is_available()
         if not test:
-            self.train_loader = DataLoader(self.train_set, batch_size=self.opt.train['batch_size'], shuffle=True)
-        self.test_loader = DataLoader(self.test_set, batch_size=1, shuffle=False)
+            self.train_loader = DataLoader(self.train_set, batch_size=self.opt.train['batch_size'], shuffle=True,
+                                           num_workers=num_workers, pin_memory=pin_memory)
+        self.test_loader = DataLoader(self.test_set, batch_size=1, shuffle=False,
+                                      num_workers=num_workers, pin_memory=pin_memory)
 
     def set_logging(self, test=False):
         example_in = torch.zeros((1, self.opt.model["in_c"],
@@ -276,7 +283,10 @@ class BaseWorker:
                                      transform=test_transform, mode='test')
         else:
             raise Exception("Invalid dataset: {}".format(self.opt.dataset))
-        self.test_loader = DataLoader(self.test_set, batch_size=1, shuffle=False)
+        num_workers = self.opt.train.get('num_workers', 0)
+        pin_memory = torch.cuda.is_available()
+        self.test_loader = DataLoader(self.test_set, batch_size=1, shuffle=False,
+                          num_workers=num_workers, pin_memory=pin_memory)
         print("=> Set test dataset: {} | Input size: {} | Batch size: {}".format(self.opt.dataset,
                                                                                  self.opt.model['input_size'], 1))
 

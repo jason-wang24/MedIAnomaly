@@ -16,6 +16,7 @@ class DAEWorker(AEWorker):
     def train_epoch(self):
         self.net.train()
         losses = AverageMeter()
+        max_steps = self.opt.train.get('max_steps', 0)
         for idx_batch, data_batch in enumerate(self.train_loader):
             img = data_batch['img']
             img = img.to(self.device)
@@ -29,6 +30,9 @@ class DAEWorker(AEWorker):
             loss.backward()
             self.optimizer.step()
             losses.update(loss.item(), img.size(0))
+
+            if max_steps > 0 and (idx_batch + 1) >= max_steps:
+                break
         return losses.avg
 
     def add_noise(self, x):
